@@ -6,6 +6,7 @@ Helper file for denotations.
 """
 
 from expr import *
+from exprtype import *
 from exec_helpers import *
 
 import os
@@ -760,6 +761,36 @@ def compute_active():
         #############################
         print("\n---------------------------------\n")
         #############################
+    
+    if 16 in active:
+        #############################
+        print("\n---------------------------------\n")
+        #############################
+        print("Example 16: Typed lambda expressions")
+
+        d16 = {"Mary", "John", "Peter"}
+        i16 = {"j": "Peter", "p": "John", "m":"Mary",
+                "woman": {("Mary",)},
+                "man": {("John", ), ("Peter", )},
+                "loves": {("Mary", "John"), ("John", "Mary"), ("John", "John"), ("Peter", "Mary"), ("Peter", "John")},
+                "jealous": {("Peter", "John", "Mary"), ("Peter", "Mary", "John")}}
+        s16 = PredStructure("S3", d16, i16)
+
+        e16_atm_woman_m = Atm(Pred("woman"), (Iconst("m"),))  # woman(m)
+        print(e16_atm_woman_m.denot(s16))
+        print(e16_atm_woman_m.exprtype())
+        e16_atm_loves_p_j = Atm(Pred("loves"), (Iconst("p"), Iconst("j")))  # loves(p,j)
+        print(e16_atm_loves_p_j.denot(s16))
+        e16_abstr_woman = Abstr(Var("x"), TypeE(), Atm(Pred("woman"), (Ivar("x"),)))  # (λx_e.woman(x))
+        print(e16_abstr_woman)
+        print(e16_abstr_woman.exprtype({}))
+        e16_appl_woman_m = Appl(e16_abstr_woman, Iconst("m"))  # ((λx_e.woman(x))m)
+        print(e16_appl_woman_m)
+        print(e16_appl_woman_m.exprtype())
+        e16_fct_truth = Abstr(Var("f"), TypeT(), Var("f"))  # (λf_t.f)
+        print(e16_fct_truth.exprtype())
+
+
 
 
 if __name__ == "__main__":

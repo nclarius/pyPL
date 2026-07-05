@@ -6,8 +6,10 @@ Define the language and semantics of classical (standard and modal) (preposition
 """
 
 from structure import *
-
 structure = __import__("structure")
+
+from exprtype import *
+exprtype = __import__("exprtype")
 
 from itertools import product
 
@@ -66,6 +68,9 @@ class Expr:
         @rtype int
         """
         return len(self.subexprs())  # todo remove overrides
+    
+    def exprtype(self, vartypes = dict()):
+        pass
 
     def imm_subexprs(self):
         """
@@ -282,9 +287,9 @@ class Expr:
         if self == other:
             return True
         boundterms_self = [subexpr for subexpr in self.subexprs()
-                            if any([isinstance(subexpr, LIVar) or isinstance(subexpr, Var)])]
+                            if any([isinstance(subexpr, LIVar) or isinstance(subexpr, Ivar)])]
         bounavars_other = [subexpr.u for subexpr in other.subexprs()
-                            if any([isinstance(subexpr, LIVar) or isinstance(subexpr, Var)])]
+                            if any([isinstance(subexpr, LIVar) or isinstance(subexpr, Ivar)])]
         print(boundterms_self, bounavars_other)
         if len(boundterms_self) == len(bounavars_other):
             conversions = product(boundterms_self, bounavars_other)
@@ -364,9 +369,12 @@ class Term(Expr):
         @rtype: str
         """
         return self.denot(s)
+    
+    def exprtype(self, vartypes) -> ExprType:
+        return TypeE()
 
 
-class Var(Term):
+class Ivar(Term):
     """
     Individual variable.
     x, y, z, u, v, w, x1, x2, ...
@@ -393,7 +401,7 @@ class Var(Term):
         return {self.u}
 
     def subst(self, tau, rho):
-        if isinstance(tau, Var) and tau.u == self.u:
+        if isinstance(tau, Ivar) and tau.u == self.u:
             return rho
         else:
             return self
@@ -408,7 +416,7 @@ class Var(Term):
 indiv_vars = ["x", "y", "z"]  # the individual variables of the language
 
 
-class Const(Term):
+class Iconst(Term):
     """
     Individual constant.
     a, b, c, c1, c2, ...
@@ -430,7 +438,7 @@ class Const(Term):
         return {self.c}
 
     def subst(self, tau, rho):
-        if isinstance(tau, Const) and tau.c == self.c:
+        if isinstance(tau, Iconst) and tau.c == self.c:
             return rho
         else:
             return self
@@ -589,6 +597,9 @@ class Formula(Expr):
     @method denotV: the truth value of a formula relative to a structure s (without reference to a particular
     assignment)
     """
+    
+    def exprtype(self, vartypes = dict()) -> ExprType:
+        return TypeT()
 
     def denot(self, s, v = {}, w = "") -> bool:
         """
@@ -750,7 +761,7 @@ class Formula(Expr):
         The universal closure of the formula,
         with all free variables bound by a universal quantifier.
         """
-        return Forall(*[Var(u) for u in sorted(self.freevars())], self)
+        return Forall(*[Ivar(u) for u in sorted(self.freevars())], self)
 
     def dnf(self):
         """
@@ -1436,7 +1447,7 @@ class Exists(Formula):
         else:
             varnames = ["x", "y", "z"] + ["x" + str(i) for i in range(100)]
             u_ = [var for var in varnames if var not in self.phi.freevars() | t.freevars()][0]
-            return Exists(Var(u_), self.phi.subst(self.u, Var(u_)).subst(u, t))
+            return Exists(Ivar(u_), self.phi.subst(self.u, Ivar(u_)).subst(u, t))
 
     def denot(self, s, v = {}, w = ""):
         """
@@ -1548,7 +1559,7 @@ class Forall(Formula):
         else:
             varnames = ["x", "y", "z"] + ["x" + str(i) for i in range(100)]
             u_ = [var for var in varnames if var not in self.phi.freevars() | t.freevars()][0]
-            return Forall(Var(u_), self.phi.subst(self.u, Var(u_)).subst(u, t))
+            return Forall(Ivar(u_), self.phi.subst(self.u, Ivar(u_)).subst(u, t))
 
     def denot(self, s, v = {}, w = ""):
         """
@@ -1695,7 +1706,7 @@ class Most(Formula):
     @type chi: Formula
     """
 
-    def __init__(self, u: Var, phi: Formula, chi: Formula):
+    def __init__(self, u: Ivar, phi: Formula, chi: Formula):
         self.u = u
         self.phi = phi
         self.chi = chi
@@ -1720,7 +1731,7 @@ class Most(Formula):
         else:
             varnames = ["x", "y", "z"] + ["x" + str(i) for i in range(100)]
             u_ = [var for var in varnames if var not in self.phi.freevars() | t.freevars()][0]
-            return Most(Var(u_), self.phi.subst(self.u, Var(u_)).subst(u, t), self.chi.subst(u, Var(u_)).subst(u, t))
+            return Most(Ivar(u_), self.phi.subst(self.u, Ivar(u_)).subst(u, t), self.chi.subst(u, Ivar(u_)).subst(u, t))
 
     def denot(self, s, v = {}, w = ""):
         """
@@ -1749,7 +1760,7 @@ class More(Formula):
     @type chi: Formula
     """
 
-    def __init__(self, u: Var, phi: Formula, psi: Formula, chi: Formula):
+    def __init__(self, u: Ivar, phi: Formula, psi: Formula, chi: Formula):
         self.u = u
         self.phi = phi
         self.psi = psi
@@ -1776,8 +1787,8 @@ class More(Formula):
         else:
             varnames = ["x", "y", "z"] + ["x" + str(i) for i in range(100)]
             u_ = [var for var in varnames if var not in self.phi.freevars() | t.freevars()][0]
-            return More(Var(u_), self.phi.subst(self.u, Var(u_)).subst(u, t), self.psi.subst(u, Var(u_)).subst(u, t),
-                        self.chi.subst(u, Var(u_)).subst(u, t))
+            return More(Ivar(u_), self.phi.subst(self.u, Ivar(u_)).subst(u, t), self.psi.subst(u, Ivar(u_)).subst(u, t),
+                        self.chi.subst(u, Ivar(u_)).subst(u, t))
 
     def denot(self, s, v = {}, w = ""):
         """
@@ -2070,16 +2081,9 @@ class Ext(Expr):
         return dict(self.phi.denot(s, v, w))[w]
 
 
-class Lexpr(Expr):
+class Var(Expr):
     """
-    Lambda terms.
-    """
-    pass
-
-
-class LIVar(Lexpr):
-    """
-    Lambda variable.
+    Variable.
     x, y, z, x1, x2, ...
 
     @attr u: the variable name
@@ -2094,6 +2098,9 @@ class LIVar(Lexpr):
 
     def tex(self):
         return self.u
+    
+    def exprtype(self, vartypes) -> ExprType:
+        return vartypes[self.u]
 
     def subst(self, u, t):
         if u.u == self.u:
@@ -2103,44 +2110,11 @@ class LIVar(Lexpr):
 
     def denot(self, s, v = {}, w = ""):
         """
-        The denotation of a variable is that individual that the assignment function v assigns it.
+        The denotation of a variable is that object that the assignment function v assigns it.
         """
         return v[self.u]
 
-
-class LConst(Lexpr):
-    """
-    Lambda constant.
-    a, b, c, c1, c2, ...
-
-    @attr c: the constant name
-    @type c: str
-    """
-
-    def __init__(self, c: str):
-        self.c = c
-
-    def __str__(self):
-        return self.c
-
-    def tex(self):
-        return "\\mathit{" + self.c + "}"
-
-    def subst(self, u, t):
-        return self
-
-    def denot(self, s, v = {}, w = ""):
-        """
-        The denotation of a constant is that individual that the interpretation function f assigns it.
-        """
-        i = s.i
-        if not w:
-            return i[self.c]
-        else:
-            return i[self.c][w]
-
-
-class Appl(Lexpr):
+class Appl(Expr):
     """
     Lambda application.
     (φψ)
@@ -2160,6 +2134,9 @@ class Appl(Lexpr):
 
     def tex(self):
         return "(" + self.phi.tex() + self.psi.tex() + ")"
+    
+    def exprtype(self, vartypes = dict()) -> ExprType:
+        return self.phi.exprtype(vartypes).tau
 
     def redex(self):
         """
@@ -2183,26 +2160,33 @@ class Appl(Lexpr):
         return self.phi.denot(s, v, w)[self.psi.denot(s, v, w)]
 
 
-class Abstr(Lexpr):
+class Abstr(Expr):
     """
     Lambda abstraction.
-    λu.φ
+    λu_t.φ
 
     @attr u: the binding variable
-    @type u: LIVar
+    @type u: Var
+    @attr t: the type of the binding variable
+    @type t: Type
     @attr phi: the body
     @type phi: Expr
     """
 
-    def __init__(self, u: LIVar, phi: Expr):
+    def __init__(self, u: Var, t: ExprType, phi: Expr):
         self.u = u
+        self.t = t
         self.phi = phi
 
     def __str__(self):
-        return "(" + "λ" + str(self.u) + "." + str(self.phi) + ")"
+        return "(" + "λ" + str(self.u) + "_" + str(self.t.tex()) + "." + str(self.phi) + ")"
 
     def tex(self):
-        return "(" + "\\lambda " + self.u.tex() + "." + self.phi.tex() + ")"
+        return "(" + "\\lambda " + self.u.tex() + "_" + "{" + self.t.tex() + "}" + "." + self.phi.tex() + ")"
+    
+    def exprtype(self, vartypes = dict()) -> ExprType:
+        vartypes |= {self.u.u: self.t}
+        return FunType(self.t, self.phi.exprtype(vartypes))
 
     def freevars(self):
         return self.phi.freevars() - {self.u}
@@ -2218,200 +2202,10 @@ class Abstr(Lexpr):
         else:
             varnames = ["x", "y", "z"] + ["x" + str(i) for i in range(100)]
             u_ = [var for var in varnames if var not in self.phi.freevars() | t.freevars()][0]
-            return Abstr(LIVar(u_), self.phi.subst(self.u, LIVar(u_)).subst(u, t))
+            return Abstr(Var(u_), self.phi.subst(self.u, Var(u_)).subst(u, t))
 
     def denot(self, s, v = {}, w = ""):
         """
-        The denotation of a lambda application is a function form its variable to the body.
+        The denotation of a lambda application is a function from the domain of its variable to the body.
         """
-        # todo only works for individual variables
-        return {d: self.phi.denot(s, v | {self.u: d}, w) for d in s.d}
-
-
-class AllWorlds(Formula):
-    """
-    Special pseudo-connective indicating that a formula is true in all worlds of the model.
-     ⊩φ
-
-     @attr phi: the invalid formula
-     @type phi: Formula
-     """
-
-    def __init__(self, phi: Formula):
-        self.phi = phi
-
-    def __str__(self):
-        return str(self.phi)
-
-    def tex(self):
-        return self.phi.tex()
-
-    def denot(self, s, v = {}, w = ""):
-        """
-        A formula is true in the model if it is true in all worlds of the model.
-        """
-        return self.phi.denotV(s, v)
-
-    def tableau_pos(self, mode):
-        """
-        CL:       ML, IL:
-        ⊩φ         ⊩φ
-         |          |
-         φ        σ φ
-                  where σ is old
-        """
-        if mode["classical"] and not mode["modal"]:
-            rules = self.phi.tableau_pos(mode)
-        else:
-            rules = {"+A": ("ι", [(True, self.phi)])}
-        return rules
-
-    def tableau_neg(self, mode):
-        return dict()
-
-
-class NotAllWorlds(Formula):
-    """
-    Special pseudo-connective indicating that a formula is not true in all worlds of the model.
-     ⊮φ
-
-     @attr phi: the invalid formula
-     @type phi: Formula
-     """
-
-    def __init__(self, phi: Formula):
-        self.phi = phi
-
-    def __str__(self):
-        return "¬" + str(self.phi)
-
-    def tex(self):
-        return "\\neg " + self.phi.tex()
-
-    def denot(self, s, v = {}, w = ""):
-        """
-        A formula is not true in the model if it is not true in all worlds of the model.
-        """
-        return not self.phi.denotV(s, v)
-
-    def tableau_pos(self, mode):
-        """
-        CL:       ML, IL:
-        ⊮φ         ⊮φ
-         |          |
-        ¬φ        σ ¬φ
-                  where σ is new
-        """
-        if mode["classical"] and not mode["modal"]:
-            rules = self.phi.tableau_neg(mode)
-        else:
-            rules = {"+A": ("κ", [(False, self.phi)])}
-        return rules
-
-    def tableau_neg(self, mode):
-        return dict()
-
-
-class Pseudo(Formula):
-    """
-    Special pseudo-formulas for tableau annotation.
-    """
-
-
-class Empty(Pseudo):
-    """
-    Special empty pseudo-formula to secretly introduce branching.
-    """
-
-    def __init__(self):
-        pass
-
-    def __str__(self):
-        return "ε"
-
-    def tex(self):
-        return "\\varepsilon"
-
-
-class Inf(Pseudo):
-    """
-    Special pseudo-formula indicating inference.
-    """
-    def __init__(self, conclusion=None, premises=[]):
-        self.conclusion = conclusion
-        if not self.conclusion:
-            self.conclusion = Falsum()
-        self.premises = premises
-
-    def __str__(self):
-        return "⊢"
-    
-    def tex(self):
-        return "\\vdash"
-    
-    def denot(self, s, v={}, w=""):
-        return self.conclusion.denot(s, v, w) or not all([p.denot(s, v, w) for p in self.premises])
-
-class Closed(Pseudo):
-    """
-    Special pseudo-formula indicating a branch is closed.
-    ×
-    """
-
-    def __init__(self):
-        pass
-
-    def __str__(self):
-        return "×"
-
-    def tex(self):
-        return "\\times"
-
-
-class Open(Pseudo):
-    """
-    Special pseudo-formula indicating a branch is open.
-    ○
-    """
-
-    def __init__(self):
-        pass
-
-    def __str__(self):
-        return "○"
-
-    def tex(self):
-        return "\\ocircle"
-
-
-class Infinite(Pseudo):
-    """
-    Special pseudo-formula indicating a branch is (probably) infinite.
-    ...
-    """
-
-    def __init__(self):
-        pass
-
-    def __str__(self):
-        return "⋮"
-
-    def tex(self):
-        return "\\vdots"
-
-class Sequent(Pseudo):
-    """
-    Special pseudo-formula representing a set of signed formulas in sequent notation.
-    """
-    def __init__(self, fmls):
-        self.fmls = fmls
-    
-    def __str__(self):
-        return ", ".join([str(fml) for (sign, fml) in fmls if not sign]) +\
-        " ⊢ " +\
-        ", ".join([str(fml) for (sign, fml) in fmls if sign])
-
-    def tex(self):
-        return ", ".join([str(fml) for (sign, fml) in fmls if not sign]) +\
-        "\\nvdash" +\
-        ", ".join([str(fml) for (sign, fml) in fmls if sign])
+        return {o: self.phi.denot(s, v | {self.u: o}, w) for o in self.u.exprtype().dom(s.d)}
